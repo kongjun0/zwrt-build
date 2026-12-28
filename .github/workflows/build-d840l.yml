@@ -1,8 +1,10 @@
-
 name: build-d840l
 
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,6 +25,14 @@ jobs:
           ref: next
           fetch-depth: 1
           path: ZWRT
+
+      - name: Compute release tag
+        id: rel
+        run: |
+          SHA=$(git -C ZWRT rev-parse --short HEAD)
+          DATE=$(TZ='Asia/Shanghai' date +'%Y%m%d')
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=zwrt-d840l-${DATE}-${SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Update and install feeds
         working-directory: ZWRT
@@ -61,3 +71,14 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 7
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: "ZWRT SK-D840L ${{ steps.rel.outputs.tag }}"
+          body: |
+            - 机型：Skyworth SK-D840L（`skyworth_sk-d840l`，ZX279133，10G-EPON）
+            - Source: `fxfall/ZWRT@next` (`${{ steps.rel.outputs.sha }}`)
+            - 刷机前请备份整片 flash（含 factory 校准区 / MAC / SN）
+          files: out/*
